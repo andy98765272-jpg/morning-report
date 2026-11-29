@@ -1,6 +1,9 @@
 'use strict';
 const UP = '#F0525B', DN = '#2EBD85', AMB = '#F5B544', BLUE = '#6FA8FF', MUT = '#8691A1';
 const app = document.getElementById('app');
+// 客戶版：網址帶 ?v=client 時隱藏「更新」與「設定」
+const VIEWER = /[?&]v=client\b/.test(location.search);
+if (VIEWER) document.documentElement.classList.add('viewer');
 let D = null;
 const kcache = {};
 const ui = { newsCat: 'all', divTab: 'TW', ratioTab: 'trust', ratioP: 1, ratioSide: 'buy', chipSeg: 1, chipSel: null, instSeg: 0, oiSeg: 0, instSel: null, oiSel: null, period: 'D', sel: null, offset: 0, sym: null };
@@ -48,7 +51,7 @@ function spark(vals, prev, w = 100, h = 32, color) {
 }
 
 function header(title, sub) {
-  return `<header class="hdr"><div class="row"><span class="sub">${esc(sub)}</span>${D && D.errors && D.errors.length ? `<a class="badge" href="#/settings">${D.errors.length} 個來源異常</a>` : ''}</div><div class="row" style="justify-content:space-between"><h1>${esc(title)}</h1>${refreshBtn()}</div></header>`;
+  return `<header class="hdr"><div class="row"><span class="sub">${esc(sub)}</span>${!VIEWER && D && D.errors && D.errors.length ? `<a class="badge" href="#/settings">${D.errors.length} 個來源異常</a>` : ''}</div><div class="row" style="justify-content:space-between"><h1>${esc(title)}</h1>${refreshBtn()}</div></header>`;
 }
 function genDate() {
   if (!D) return '';
@@ -493,6 +496,7 @@ const upd = { state: 'idle', msg: '', url: '' };
 function getToken() { try { return localStorage.getItem('mr_token') || ''; } catch { return ''; } }
 function setToken(v) { try { v ? localStorage.setItem('mr_token', v) : localStorage.removeItem('mr_token'); } catch {} }
 function refreshBtn() {
+  if (VIEWER) return '';
   const busy = upd.state !== 'idle';
   return `<button data-act="refresh" aria-label="更新資料" ${busy ? 'disabled' : ''} style="display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid ${busy ? '#5A4A26' : 'var(--line)'};background:var(--card);color:${busy ? AMB : 'var(--tx2)'};font-size:13px;font-weight:600;cursor:pointer">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" ${busy ? 'style="animation:spin 1s linear infinite"' : ''}><path d="M20 12a8 8 0 1 1-2.3-5.6 M20 4v5h-5"/></svg>${busy ? '更新中' : '更新'}</button>`;
@@ -564,7 +568,7 @@ app.addEventListener('click', (e) => {
   else if (a === 'dseg') { ui[el.dataset.k] = +v; ui[el.dataset.k.replace('Seg', 'Sel')] = null; }
   else if (a === 'dsel') ui[el.dataset.k] = +v;
   else if (a === 'reload') { load(true); return; }
-  else if (a === 'refresh') { startUpdate(); return; }
+  else if (a === 'refresh') { if (!VIEWER) startUpdate(); return; }
   else if (a === 'tok-save') { const v = document.getElementById('tok').value.trim(); if (v) { setToken(v); toast('權杖已儲存，可以按更新鈕了', 'ok'); } }
   else if (a === 'tok-clear') { setToken(''); toast('已清除權杖', 'ok'); }
   render(false);
@@ -581,6 +585,7 @@ async function loadK(sym) {
 async function render(scrollTop = true) {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'us';
   const [page, ...rest] = h.split('/');
+  if (VIEWER && page === 'settings') { location.replace('#/us'); return; }
   const tab = ['us', 'tw', 'info', 'settings'].includes(page) ? page : page === 's' && (/\.TWO?$/.test(rest.join('/')) || ['^TWII', 'TX_NIGHT'].includes(rest.join('/'))) ? 'tw' : page === 's' ? 'us' : 'tw';
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
   if (!D) return;
